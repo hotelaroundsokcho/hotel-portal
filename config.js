@@ -16,6 +16,6 @@ window.PORTAL_CONFIG = {
     { id: 'hk-admin', title: '정비 관리', desc: '객실 정비 현황·검수', icon: 'hk',
       roles: ['admin', 'manager', 'staff'], url: 'https://hotelaroundsokcho.github.io/housekeeping/' },
     { id: 'att-admin', title: '메이드 출근관리', desc: '출근·점심 현황·정산', icon: 'clock',
-      roles: ['admin', 'manager', 'staff'], url: 'https://hotelaroundsokcho.github.io/attendance-app/' }
+      roles: ['admin', 'manager', 'staff'], url: 'https://hotelaroundsokcho.github.io/attendance-app/#admin' } // #admin: 포털 로그인으로 관리자 화면 자동 진입
   ]
 };
