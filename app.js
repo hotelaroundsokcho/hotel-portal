@@ -177,10 +177,47 @@ async function startAuth() {
     setMsg(message, !!info);
   }
 
-  fb.A.onAuthStateChanged(fb.auth, (user) => {
+  /* ── 매일 저녁 8시 30분 자동 만료 (ha-bridge.js 의 규칙) ──
+     로그인 시각(auth_time)과 서버 시각(강제 갱신한 토큰의 iat)은 Firebase 가 정한 값이다.
+     PC를 끄고 다음 날 켜서 어제 로그인이 남아 있으면 화면을 그리기 전에 여기서 막는다. */
+  const CUT = window.HaBridge && window.HaBridge.cutoff;
+  let authTimeMs = 0;
+  let lastForce = 0;
+  async function cutoffExpired(user, force) {
+    if (!CUT || !user) return false;
+    try {
+      if (force || !authTimeMs) {
+        const r = await user.getIdTokenResult(true);
+        authTimeMs = Number(r.claims.auth_time) * 1000;
+        lastForce = Date.now();
+        return CUT.claimsExpired(r.claims, Date.now());
+      }
+      return CUT.expired(authTimeMs, Date.now());
+    } catch (e) {
+      /* 서버 갱신 실패(오프라인 등): 저장된 토큰의 로그인 시각으로 기기 시계 판정. 그것도 못 읽으면 막지 않는다(오류로 업무가 막히는 것을 피함). */
+      try {
+        if (!authTimeMs) authTimeMs = Number((await user.getIdTokenResult()).claims.auth_time) * 1000;
+        return CUT.expired(authTimeMs, Date.now());
+      } catch (e2) { return false; }
+    }
+  }
+  async function cutoffTick() {
+    const user = fb.auth.currentUser;
+    if (!user || !signedIn) return;
+    if (await cutoffExpired(user, Date.now() - lastForce > 10 * 60 * 1000)) deny(CUT.MSG, true);
+  }
+  setInterval(cutoffTick, 30000);
+  document.addEventListener('visibilitychange', cutoffTick);
+  window.addEventListener('focus', cutoffTick);
+  window.addEventListener('pageshow', cutoffTick);
+
+  fb.A.onAuthStateChanged(fb.auth, async (user) => {
     stopStaff();
+    authTimeMs = 0;
     if (!user) { signedIn = false; stopIdle(); show('login'); setSeam('idle'); syncReady(); return; }
     show('wait');
+    if (await cutoffExpired(user, true)) return deny(CUT.MSG, true);
+    stopStaff();
     unsubStaff = fb.F.onSnapshot(
       fb.F.doc(fb.db, 'staff', user.uid),
       (snap) => {
