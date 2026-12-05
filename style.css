@@ -5,8 +5,9 @@
   --font-ui: "Pretendard Variable", Pretendard, -apple-system, "Apple SD Gothic Neo", "Malgun Gothic", system-ui, sans-serif;
   --font-sign: "Big Shoulders Display", "Pretendard Variable", Pretendard, system-ui, sans-serif;
 
-  --night: #0e2230;      /* 방파제 밤: 배경 위 */
-  --mist: #2a5666;       /* 물안개: 배경 아래 */
+  --night: #0c2431;      /* 부두의 밤: 배경 위 */
+  --mist: #1d4959;       /* 깊은 물: 배경 아래 */
+  --dim: #7fa6b2;        /* 잦아든 물빛: 'More' */
   --panel: #1c3a49;      /* 도어 패널: 카드 */
   --panel-hi: #234655;
   --field: #12303d;
@@ -54,17 +55,16 @@ body {
 .gate[data-seam="open"] .seam { opacity: 1; left: 0; right: 0; height: 100%; bottom: 0; border-radius: var(--radius-door); background: linear-gradient(0deg, rgba(226,171,85,.55), rgba(226,171,85,0) 70%); box-shadow: none; animation: none; transition: opacity .38s ease, height .38s ease; }
 @keyframes breathe { 0%,100% { opacity: .4; } 50% { opacity: .7; } }
 /* 문 아래 바닥에 번지는 불빛 */
-.gate::after { content: ''; position: absolute; left: -6%; right: -6%; top: 100%; height: 110px; pointer-events: none; background: radial-gradient(ellipse 60% 100% at 50% 0, rgba(226,171,85,.34), rgba(226,171,85,0) 72%); opacity: .45; transition: opacity .5s ease; }
+.gate::after { content: ''; position: absolute; left: 0; right: 0; top: 100%; height: 110px; pointer-events: none; background: radial-gradient(ellipse 60% 100% at 50% 0, rgba(226,171,85,.34), rgba(226,171,85,0) 72%); opacity: .45; transition: opacity .5s ease; }
 .gate[data-seam="ready"]::after { opacity: 1; }
 .gate[data-seam="busy"]::after { opacity: 1; }
 .gate[data-seam="open"]::after { opacity: 1; }
 @keyframes scan { 0%,100% { opacity: .6; } 50% { opacity: 1; } }
 
-.plate { display: inline-block; margin-bottom: 14px; padding: 5px 12px 4px; background: var(--field); border: 1px solid rgba(226,171,85,.45); border-radius: 4px; }
-.plate-en { font-family: var(--font-sign); font-weight: 800; font-size: 14px; letter-spacing: .3em; color: var(--lamp); }
 
 h1 { margin: 0 0 6px; font-size: 26px; line-height: 1.25; font-weight: 700; letter-spacing: -.01em; }
 h2 { margin: 0 0 8px; font-size: 20px; line-height: 1.3; }
+#login-title { margin: 0 0 6px; font-size: 24px; font-weight: 700; letter-spacing: -.01em; }
 .sub { margin: 0 0 18px; color: var(--paper2); font-size: 15px; word-break: keep-all; }
 label { display: block; font-size: 14px; color: var(--paper2); margin: 14px 0 6px; }
 input {
@@ -87,6 +87,36 @@ input:focus { border-color: var(--reader); }
 .msg { min-height: 1.5em; margin: 14px 0 0; font-size: 14.5px; color: var(--danger); word-break: keep-all; }
 .msg.info { color: var(--paper2); }
 .foot { margin: 16px 0 0; font-size: 13.5px; color: var(--paper2); word-break: keep-all; }
+
+/* ── 로그인 화면: 영어 카피가 주인공 ── */
+body[data-view="wait"] .shell, body[data-view="login"] .shell { width: min(100%, 1180px); }
+.stage { display: grid; gap: 28px; margin: auto 0; }
+.stage .gate { margin: 0; }
+.hero { margin: 0; font-family: var(--font-sign); font-weight: 800; text-transform: uppercase; line-height: .92; letter-spacing: .005em; font-size: clamp(40px, 12vw, 56px); }
+.hero .ln { display: block; position: relative; padding-bottom: .06em; }
+.hero .m { color: var(--dim); }
+.hero .k { color: var(--paper); }
+.hero .l-3::after { content: ''; position: absolute; left: 0; bottom: -.04em; height: .045em; width: 100%; min-height: 3px; background: linear-gradient(90deg, var(--lamp), #f3c97f 60%, transparent); transform-origin: left; border-radius: 3px; box-shadow: 0 0 18px 2px rgba(226,171,85,.45); }
+.rule { margin: 0; font-size: 13.5px; color: var(--paper2); word-break: keep-all; }
+.rule::before { content: ''; display: inline-block; width: 7px; height: 7px; margin-right: 9px; border-radius: 50%; background: var(--lamp); box-shadow: 0 0 8px 1px rgba(226,171,85,.7); vertical-align: 1px; }
+body[data-view="home"] .stage { display: none; }
+body[data-view="home"] .brand { margin-bottom: 0; }
+
+/* 세 줄이 차례로 켜진다: 한 번만 재생하고 켜진 채로 둔다 */
+@keyframes lit { from { opacity: .22; transform: translateY(6px); } to { opacity: 1; transform: none; } }
+@keyframes sweep { from { transform: scaleX(0); } to { transform: scaleX(1); } }
+.hero .ln { animation: lit .7s cubic-bezier(.2,.7,.2,1) both; }
+.hero .l-1 { animation-delay: .15s; } .hero .l-2 { animation-delay: .6s; } .hero .l-3 { animation-delay: 1.05s; }
+.hero .l-3::after { animation: sweep 1s cubic-bezier(.3,.6,.2,1) 1.5s both; }
+
+@media (min-width: 900px) {
+  body[data-view="wait"] .shell, body[data-view="login"] .shell { padding-top: 40px; gap: 0; }
+  .stage { grid-template-columns: minmax(0, 1.7fr) minmax(340px, 1fr); grid-template-areas: "hero gate" "rule gate"; column-gap: clamp(40px, 6vw, 96px); row-gap: 28px; align-items: center; }
+  .stage .hero { grid-area: hero; align-self: end; font-size: clamp(56px, 7.2vw, 92px); }
+  .stage .gate { grid-area: gate; }
+  .stage .rule { grid-area: rule; align-self: start; font-size: 15px; }
+  body[data-view="wait"] .brand, body[data-view="login"] .brand { justify-content: flex-start; }
+}
 
 /* ── 타일 화면: 객실 47개 창 (작은 장식) ── */
 .sky { margin: 0 0 22px; }
@@ -123,5 +153,6 @@ input:focus { border-color: var(--reader); }
 @media (max-width: 380px) { .tiles { grid-template-columns: 1fr; } }
 @media (prefers-reduced-motion: reduce) {
   * { transition: none !important; animation: none !important; }
+  .hero .l-3::after { transform: none; }
     .gate[data-seam="idle"] .seam { opacity: .5; }
 }
