@@ -119,13 +119,6 @@ input:focus { border-color: var(--reader); }
 .tiles.lg .tile .t { font-size: 22px; }
 .tile .d { display: block; margin-top: 4px; font-size: 13.5px; font-weight: 400; color: var(--paper2); }
 
-/* ── 자동 로그아웃 경고 ── */
-.idle { position: fixed; inset: 0; z-index: 50; display: flex; align-items: center; justify-content: center; padding: 20px; background: rgba(6,16,22,.82); }
-.idle-box { width: min(100%, 400px); background: var(--panel); border: 1px solid rgba(226,171,85,.5); border-radius: var(--radius-door); padding: 24px 22px 22px; }
-.idle-box p { margin: 0; color: var(--paper2); font-size: 15px; word-break: keep-all; }
-.idle-box .note { margin-top: 10px; font-size: 13.5px; }
-.idle-box b { color: var(--lamp); font-variant-numeric: tabular-nums; }
-.idle-box .btn { margin-top: 18px; }
 
 @media (max-width: 380px) { .tiles { grid-template-columns: 1fr; } }
 @media (prefers-reduced-motion: reduce) {
