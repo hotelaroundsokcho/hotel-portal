@@ -13,6 +13,7 @@ const isLocal = location.protocol === 'file:' || location.hostname === 'localhos
 
 function show(name) {
   for (const v of ['wait', 'login', 'home']) $('#view-' + v).hidden = v !== name;
+  document.body.dataset.view = name;   // 로그인 화면은 넓은 구성, 홈은 기존 폭
 }
 
 function setMsg(text, info) {
