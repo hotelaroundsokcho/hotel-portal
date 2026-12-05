@@ -1,5 +1,5 @@
 /* 직원 포털 v0.5
-   - 직원 전용 문(문틈 불빛) 로그인 화면, 장시간 무조작 자동 로그아웃(idle.js)
+   - 직원 전용 문(문틈 불빛) 로그인 화면, 매일 저녁 8시 30분(한국시간) 자동 만료
    - 로그인: ID → ID@LOGIN_DOMAIN 으로 Firebase 로그인 → staff/{uid} 실시간 구독
    - 문서 없음 / active 거짓 / 허용 외 role → 즉시 로그아웃 (fail-closed)
    - 화면 분기는 접근 통제가 아니다. 실제 보호는 각 앱 로그인과 Firestore 규칙이 담당한다. */
@@ -32,9 +32,6 @@ function setSeam(state) {
 }
 const reducedMotion = !!(window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches);
 
-/* 자동 로그아웃 기준. 프런트 PC처럼 콘솔을 계속 켜 두는 기기는 보스 확인 후 조정한다. */
-const IDLE_TIMEOUT_MS = 30 * 60 * 1000;   // 조작이 없는 시간
-const IDLE_WARN_MS = 60 * 1000;           // 경고를 보여 주는 시간
 
 function greeting() {
   const h = new Date().getHours();
@@ -122,50 +119,10 @@ async function startAuth() {
     logoutTimer = setTimeout(resetLogout, 5000);
   }
 
-  /* ── 자동 로그아웃 경고창 ── */
-  const dlg = $('#idle-dlg');
-  let dlgReturnFocus = null;
-  function showIdleWarn(sec) {
-    $('#idle-sec').textContent = String(sec);
-    if (!dlg.hidden) return;
-    dlgReturnFocus = document.activeElement;
-    dlg.hidden = false;
-    $('#idle-keep').focus();
-  }
-  function hideIdleWarn() {
-    if (dlg.hidden) return;
-    dlg.hidden = true;
-    if (dlgReturnFocus && dlgReturnFocus.focus && document.contains(dlgReturnFocus)) dlgReturnFocus.focus();
-    dlgReturnFocus = null;
-  }
-  /* 경고창 안에서만 Tab 이동, Esc는 아무것도 하지 않는다(연장은 버튼으로만) */
-  dlg.addEventListener('keydown', (ev) => {
-    if (ev.key !== 'Tab') return;
-    const items = [$('#idle-keep'), $('#idle-out')];
-    const i = items.indexOf(document.activeElement);
-    ev.preventDefault();
-    items[(i + (ev.shiftKey ? items.length - 1 : 1)) % items.length].focus();
-  });
-  $('#idle-keep').addEventListener('click', () => window.Idle.extend());
-  $('#idle-out').addEventListener('click', () => deny(''));
-
-  let idleOn = false;
-  function startIdle() {
-    if (idleOn) return;
-    idleOn = true;
-    window.Idle.start({
-      timeoutMs: IDLE_TIMEOUT_MS, warnMs: IDLE_WARN_MS,
-      onWarn: showIdleWarn, onResume: hideIdleWarn,
-      onExpire: () => deny('오래 쓰지 않아 로그아웃했어요. 다시 들어와 주세요.', true)
-    });
-  }
-  function stopIdle() { idleOn = false; window.Idle.stop(); hideIdleWarn(); }
-
   async function deny(message, info) {
     signedIn = false;
     homeShown = false;
     cameFromLogin = false;
-    stopIdle();
     /* 같은 브라우저의 다른 탭·앱이 로그아웃을 알아챌 수 있도록 표시를 남긴다(앱 쪽 수신은 후속 작업). */
     try { localStorage.setItem('ha_logout', String(Date.now())); } catch (e) { /* 저장소 차단 시 생략 */ }
     resetLogout();
@@ -214,7 +171,7 @@ async function startAuth() {
   fb.A.onAuthStateChanged(fb.auth, async (user) => {
     stopStaff();
     authTimeMs = 0;
-    if (!user) { signedIn = false; stopIdle(); show('login'); setSeam('idle'); syncReady(); return; }
+    if (!user) { signedIn = false; show('login'); setSeam('idle'); syncReady(); return; }
     show('wait');
     if (await cutoffExpired(user, true)) return deny(CUT.MSG, true);
     stopStaff();
@@ -226,7 +183,6 @@ async function startAuth() {
         if (!st.active) return deny('사용이 중지된 계정이에요. 점장에게 문의해 주세요.');
         if (!C.ALLOWED_ROLES.includes(st.role)) return deny('이 계정으로는 들어갈 수 없어요. 점장에게 문의해 주세요.');
         signedIn = true;
-        startIdle();
         renderHome(st);
       },
       () => deny('계정 정보를 확인하지 못했어요. 잠시 후 다시 시도해 주세요.')
