@@ -171,7 +171,12 @@ async function startAuth() {
   fb.A.onAuthStateChanged(fb.auth, async (user) => {
     stopStaff();
     authTimeMs = 0;
-    if (!user) { signedIn = false; show('login'); setSeam('idle'); syncReady(); return; }
+    if (!user) {
+      signedIn = false; show('login'); setSeam('idle'); syncReady();
+      /* 앱에서 8시 30분 만료로 넘어온 경우에만 안내를 보여 준다(고정 문구만 사용, 주소 값을 그대로 쓰지 않는다) */
+      if (params.get('m') === 'cut' && CUT) { setMsg(CUT.MSG, true); try { history.replaceState(null, '', location.pathname); } catch (e) { /* 무시 */ } }
+      return;
+    }
     show('wait');
     if (await cutoffExpired(user, true)) return deny(CUT.MSG, true);
     stopStaff();
