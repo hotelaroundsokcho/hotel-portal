@@ -7,13 +7,17 @@ const C = window.PORTAL_CONFIG;
 const $ = (s) => document.querySelector(s);
 const FB_VER = '10.14.1';
 const ID_RE = /^[a-z0-9._-]{3,32}$/i;
+const SU_ID_RE = /^[a-z0-9]{4,20}$/;     // 가입 신청 아이디: Firestore 규칙(signupRequests)과 같은 형식
+const SU_PHONE_RE = /^01[0-9]{8,9}$/;
 
 const params = new URLSearchParams(location.search);
 const isLocal = location.protocol === 'file:' || location.hostname === 'localhost' || location.hostname === '127.0.0.1';
 
+let curView = '';
 function show(name) {
-  for (const v of ['wait', 'login', 'home']) $('#view-' + v).hidden = v !== name;
-  document.body.dataset.view = name;   // 로그인 화면은 넓은 구성, 홈은 기존 폭
+  curView = name;
+  for (const v of ['wait', 'login', 'signup', 'done', 'home']) $('#view-' + v).hidden = v !== name;
+  document.body.dataset.view = (name === 'signup' || name === 'done') ? 'login' : name;   // 로그인 화면은 넓은 구성, 홈은 기존 폭
 }
 
 function setMsg(text, info) {
@@ -41,6 +45,7 @@ function greeting() {
 
 let homeShown = false;
 let cameFromLogin = false;                // 이 화면에서 직접 로그인했을 때만 '문 열림' 연출을 쓴다
+let applying = false;                     // 가입 신청 중에는 직원 확인(staff 문서 조회)을 건너뛴다. 신청서를 쓰기 전에 로그아웃되는 것을 막기 위함
 let signedIn = false;                     // 지연 렌더 중에 로그아웃되면 홈 화면을 그리지 않기 위한 표시
 function renderHome(staff) {
   /* 로그인 화면에서 넘어올 때만 문이 열리듯 한 박자 쉰다. 이후 스냅샷 갱신은 즉시 반영. */
@@ -121,11 +126,13 @@ async function startAuth() {
   }
 
   async function deny(message, info) {
+    const wasIn = signedIn;
     signedIn = false;
     homeShown = false;
     cameFromLogin = false;
-    /* 같은 브라우저의 다른 탭·앱이 로그아웃을 알아챌 수 있도록 표시를 남긴다(앱 쪽 수신은 후속 작업). */
-    try { localStorage.setItem('ha_logout', String(Date.now())); } catch (e) { /* 저장소 차단 시 생략 */ }
+    /* 같은 브라우저의 다른 탭·앱이 로그아웃을 알아챌 수 있도록 표시를 남긴다. 직원으로 들어와 있던 세션이 끝날 때만 남긴다
+       (승인 대기·반려 같은 사람이 로그인에 실패한 경우에 다른 직원의 탭을 로그아웃시키지 않기 위함). */
+    if (wasIn) { try { localStorage.setItem('ha_logout', String(Date.now())); } catch (e) { /* 저장소 차단 시 생략 */ } }
     resetLogout();
     stopStaff();
     try { await fb.A.signOut(fb.auth); } catch (e) { /* 이미 로그아웃 상태 */ }
@@ -172,6 +179,8 @@ async function startAuth() {
   fb.A.onAuthStateChanged(fb.auth, async (user) => {
     stopStaff();
     authTimeMs = 0;
+    if (applying) return;                                  // 가입 신청 중: 신청서를 다 쓸 때까지 직원 확인·화면 전환을 하지 않는다
+    if (!user && (curView === 'signup' || curView === 'done')) return;   // 신청 화면에서 로그아웃 신호가 와도 화면을 유지
     if (!user) {
       signedIn = false; show('login'); setSeam('idle'); syncReady();
       /* 앱에서 8시 30분 만료로 넘어온 경우에만 안내를 보여 준다(고정 문구만 사용, 주소 값을 그대로 쓰지 않는다) */
@@ -185,7 +194,7 @@ async function startAuth() {
       fb.F.doc(fb.db, 'staff', user.uid),
       (snap) => {
         const st = snap.exists() ? snap.data() : null;
-        if (!st) return deny('직원 정보를 찾지 못했어요. 점장에게 문의해 주세요.');
+        if (!st) return explainNoStaff(user);
         if (!st.active) return deny('사용이 중지된 계정이에요. 점장에게 문의해 주세요.');
         if (!C.ALLOWED_ROLES.includes(st.role)) return deny('이 계정으로는 들어갈 수 없어요. 점장에게 문의해 주세요.');
         signedIn = true;
@@ -193,6 +202,79 @@ async function startAuth() {
       },
       () => deny('계정 정보를 확인하지 못했어요. 잠시 후 다시 시도해 주세요.')
     );
+  });
+
+  /* staff 문서가 없는 사람: 가입 신청 상태를 보고 알맞은 안내를 한다(어느 경우든 로그아웃 — 승인 전에는 아무 데도 못 들어간다) */
+  async function explainNoStaff(user) {
+    let msg = '직원 정보를 찾지 못했어요. 점장에게 문의해 주세요.';
+    try {
+      const r = await fb.F.getDoc(fb.F.doc(fb.db, 'signupRequests', user.uid));
+      if (!r.exists()) msg = '가입 신청이 끝나지 않았어요. 「처음이에요 · 가입 신청」에서 같은 아이디로 다시 신청해 주세요.';
+      else {
+        const d = r.data(), st = d.status;
+        const t0 = d.createdAt && d.createdAt.toMillis ? d.createdAt.toMillis() : 0;
+        if (st === 'pending' && t0 && Date.now() - t0 > 7 * 864e5) msg = '신청 기간(7일)이 지났어요. 다시 신청해 주세요.';
+        else if (st === 'pending') msg = '아직 승인을 기다리고 있어요. 점장이 확인하면 들어올 수 있어요.';
+        else if (st === 'rejected') msg = '가입 신청이 반려됐어요. 점장에게 문의해 주세요.';
+      }
+    } catch (e) { /* 조회 실패: 기본 안내 */ }
+    deny(msg, true);
+  }
+
+  /* ── 가입 신청 ──
+     비밀번호는 Firebase 가 해시로 보관한다(우리 쪽에는 저장하지 않음). 신청서(signupRequests/{uid})에는 이름·전화번호·아이디만 남는다.
+     신청이 끝나면 즉시 로그아웃한다. staff 문서가 생기기 전에는 어떤 데이터도 읽을 수 없다(Firestore 규칙). */
+  const suMsg = (text, info) => { const el = $('#signup-msg'); el.textContent = text || ''; el.classList.toggle('info', !!info); };
+  $('#go-signup').addEventListener('click', () => { setMsg(''); suMsg(''); show('signup'); $('#su-name').focus(); });
+  $('#back-login').addEventListener('click', () => { show('login'); $('#uid').focus(); });
+  $('#done-back').addEventListener('click', () => { show('login'); $('#uid').focus(); });
+  $('#signup-form').addEventListener('submit', async (ev) => {
+    ev.preventDefault();
+    if (applying) return;
+    const name = $('#su-name').value.trim().replace(/\s+/g, ' ');
+    const phone = $('#su-phone').value.replace(/[\s-]/g, '');
+    const id = $('#su-id').value.trim().toLowerCase();
+    const pw = $('#su-pw').value, pw2 = $('#su-pw2').value;
+    if (name.length < 2 || name.length > 20) return suMsg('이름을 2~20자로 입력해 주세요.');
+    if (!SU_PHONE_RE.test(phone)) return suMsg('전화번호를 숫자만 정확히 입력해 주세요. 예: 01012345678');
+    if (!SU_ID_RE.test(id)) return suMsg('아이디는 영문 소문자·숫자 4~20자로 입력해 주세요.');
+    if (pw.length < 8) return suMsg('비밀번호는 8자 이상으로 입력해 주세요.');
+    if (pw !== pw2) return suMsg('비밀번호가 서로 달라요. 다시 확인해 주세요.');
+    const btn = $('#signup-btn');
+    btn.disabled = true; applying = true; suMsg('신청서를 보내고 있어요…', true);
+    const email = id + '@' + C.LOGIN_DOMAIN;
+    let created = false;
+    try {
+      let cred;
+      try {
+        cred = await fb.A.createUserWithEmailAndPassword(fb.auth, email, pw);
+        created = true;
+      } catch (e) {
+        if (!e || e.code !== 'auth/email-already-in-use') throw e;
+        /* 같은 아이디가 이미 있다: 신청이 끝나지 못한 본인의 계정이면 같은 비밀번호로 이어서 신청한다 */
+        try { cred = await fb.A.signInWithEmailAndPassword(fb.auth, email, pw); } catch (e2) { throw e; }
+        const [st, rq] = await Promise.all([
+          fb.F.getDoc(fb.F.doc(fb.db, 'staff', cred.user.uid)),
+          fb.F.getDoc(fb.F.doc(fb.db, 'signupRequests', cred.user.uid))
+        ]);
+        if (st.exists() || rq.exists()) { await fb.A.signOut(fb.auth); suMsg('이미 쓰고 있는 아이디예요. 다른 아이디로 신청해 주세요.'); return; }
+      }
+      await fb.F.setDoc(fb.F.doc(fb.db, 'signupRequests', cred.user.uid), { name, phone, loginId: id, status: 'pending', createdAt: fb.F.serverTimestamp() });
+      ['su-name', 'su-phone', 'su-id', 'su-pw', 'su-pw2'].forEach((k) => { $('#' + k).value = ''; });
+      suMsg('');
+      await fb.A.signOut(fb.auth);
+      show('done');
+      $('#view-done').focus();
+    } catch (e) {
+      const code = e && e.code;
+      try { await fb.A.signOut(fb.auth); } catch (e3) { /* 이미 로그아웃 */ }
+      if (code === 'auth/email-already-in-use') suMsg('이미 쓰고 있는 아이디예요. 다른 아이디로 신청해 주세요.');
+      else if (code === 'auth/weak-password') suMsg('비밀번호가 너무 약해요. 8자 이상으로 더 길게 만들어 주세요.');
+      else if (code === 'auth/too-many-requests') suMsg('시도가 너무 많았어요. 잠시 뒤에 다시 해 주세요.');
+      else if (code === 'auth/network-request-failed') suMsg('네트워크가 불안정해요. 연결을 확인한 뒤 다시 신청해 주세요.');
+      else if (created) suMsg('신청서를 저장하지 못했어요. 같은 아이디·비밀번호로 한 번 더 신청해 주세요.');
+      else suMsg('신청하지 못했어요. 잠시 뒤에 다시 해 주세요.');
+    } finally { applying = false; btn.disabled = false; }
   });
 
   /* 아이디·비밀번호가 둘 다 채워지면 문틈 불빛이 밝아진다 */
