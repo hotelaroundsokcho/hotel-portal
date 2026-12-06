@@ -1,0 +1,31 @@
+// ───────────── 가입 신청 (직원 가입 신청 → 점장 승인) ─────────────
+// 기존 규칙 파일(Firebase 콘솔 > Firestore > 규칙)의 `match /staff/{uid}` 블록 아래, 맨 끝 `match /{document=**}` 위에 이 블록을 추가한다.
+// 기존 staff 규칙(create·update 는 admin 만)은 바꾸지 않는다. 그래서 신청자는 어떤 경우에도 staff 문서(active·role)를 쓸 수 없다.
+// 승인 = 점장이 staff/{uid} 를 만들고 신청서를 지우는 일을 한 번에 한다(콘솔이 writeBatch 로 처리).
+match /signupRequests/{uid} {
+  // 본인 신청 상태 확인(포털 로그인 시 안내용), 점장은 전체 조회
+  allow get: if signedIn() && (request.auth.uid == uid || isAdmin());
+  allow list: if isAdmin();
+
+  // 신청: 본인 uid 문서 하나만, 승인 전 상태(pending)로만, 정해진 5개 항목만. 이미 직원이면 신청 불가.
+  allow create: if signedIn() && request.auth.uid == uid
+    && !exists(staffRef())
+    && request.resource.data.keys().hasOnly(['name', 'phone', 'loginId', 'status', 'createdAt'])
+    && request.resource.data.keys().hasAll(['name', 'phone', 'loginId', 'status', 'createdAt'])
+    && request.resource.data.name is string && request.resource.data.name.size() >= 2 && request.resource.data.name.size() <= 20
+    && request.resource.data.phone is string && request.resource.data.phone.matches('^01[0-9]{8,9}$')
+    && request.resource.data.loginId is string && request.resource.data.loginId.matches('^[a-z0-9]{4,20}$')
+    && request.auth.token.email == request.resource.data.loginId + '@staff.hotelaround.app'
+    && request.resource.data.status == 'pending'
+    && request.resource.data.createdAt == request.time;
+
+  // 반려 표시는 점장만, 상태·처리 시각·처리자 3개 필드만 바꿀 수 있다.
+  allow update: if isAdmin()
+    && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['status', 'decidedAt', 'decidedBy'])
+    && request.resource.data.status == 'rejected'
+    && request.resource.data.decidedAt == request.time
+    && request.resource.data.decidedBy == request.auth.uid;
+
+  // 승인·만료(7일)·반려 30일 경과 정리: 점장만 삭제
+  allow delete: if isAdmin();
+}

@@ -9,7 +9,7 @@
 <title>어라운드 속초 직원 포털</title>
 <link rel="stylesheet" href="https://cdn.jsdelivr.net/gh/orioncactus/pretendard@v1.3.9/dist/web/variable/pretendardvariable-dynamic-subset.min.css">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Big+Shoulders+Display:wght@700;800&display=swap">
-<link rel="stylesheet" href="style.css?v=20261205e">
+<link rel="stylesheet" href="style.css?v=20261206a">
 </head>
 <body>
 <main class="shell">
@@ -38,8 +38,36 @@
         <button id="login-btn" class="btn" type="submit" disabled>들어가기</button>
         <p id="login-msg" class="msg" role="alert" aria-live="assertive"></p>
       </form>
-      <p class="foot">직원만 들어올 수 있는 곳이에요. 계정이 필요하면 점장에게 요청해 주세요.</p>
+      <p class="foot">직원만 들어올 수 있는 곳이에요. 처음이라면 가입을 신청해 주세요. 점장이 확인하면 쓸 수 있어요.</p>
+      <button id="go-signup" class="btn ghost wide" type="button">처음이에요 · 가입 신청</button>
       <span class="seam" aria-hidden="true"></span>
+    </section>
+
+    <section id="view-signup" class="gate" data-seam="idle" hidden aria-labelledby="signup-title">
+      <h2 id="signup-title">가입 신청</h2>
+      <p class="sub">점장이 확인하면 이 아이디로 들어올 수 있어요.</p>
+      <form id="signup-form" autocomplete="off" novalidate>
+        <label for="su-name">이름</label>
+        <input id="su-name" name="name" type="text" autocomplete="name" maxlength="20" required>
+        <label for="su-phone">전화번호 (숫자만)</label>
+        <input id="su-phone" name="phone" type="tel" inputmode="numeric" autocomplete="tel" maxlength="13" required>
+        <label for="su-id">아이디 (영문 소문자·숫자 4~20자)</label>
+        <input id="su-id" name="username" type="text" inputmode="latin" autocomplete="off" autocapitalize="none" spellcheck="false" maxlength="20" required>
+        <label for="su-pw">비밀번호 (8자 이상)</label>
+        <input id="su-pw" name="new-password" type="password" autocomplete="new-password" maxlength="128" required>
+        <label for="su-pw2">비밀번호 한 번 더</label>
+        <input id="su-pw2" name="new-password2" type="password" autocomplete="new-password" maxlength="128" required>
+        <button id="signup-btn" class="btn" type="submit">신청하기</button>
+        <p id="signup-msg" class="msg" role="alert" aria-live="assertive"></p>
+      </form>
+      <p class="foot">전화번호는 신청자 확인에만 써요. 신청한 날부터 7일 안에 승인되지 않으면 신청과 전화번호가 지워지고, 반려된 신청은 30일 뒤에 지워져요.</p>
+      <button id="back-login" class="btn ghost wide" type="button">로그인으로 돌아가기</button>
+    </section>
+
+    <section id="view-done" class="gate" data-seam="idle" hidden aria-labelledby="done-title" tabindex="-1">
+      <h2 id="done-title">신청이 접수됐어요</h2>
+      <p class="sub">점장이 확인하면 방금 만든 아이디로 들어올 수 있어요. 승인 전에는 들어갈 수 없어요. 며칠이 지나도 소식이 없으면 점장에게 직접 말씀해 주세요.</p>
+      <button id="done-back" class="btn" type="button">로그인 화면으로</button>
     </section>
 
     <p class="rule">직원 전용 · 매일 오후 8시 30분에 자동으로 로그아웃돼요.</p>
@@ -63,6 +91,6 @@
 <script src="skyline.js?v=20261205b"></script>
 <script src="tiles.js?v=20261205b"></script>
 <script src="ha-bridge.js?v=20261205d"></script>
-<script type="module" src="app.js?v=20261205e"></script>
+<script type="module" src="app.js?v=20261206a"></script>
 </body>
 </html>
