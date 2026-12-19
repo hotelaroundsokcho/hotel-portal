@@ -238,7 +238,7 @@ async function startAuth() {
     if (name.length < 2 || name.length > 20) return suMsg('이름을 2~20자로 입력해 주세요.');
     if (!SU_PHONE_RE.test(phone)) return suMsg('전화번호를 숫자만 정확히 입력해 주세요. 예: 01012345678');
     if (!SU_ID_RE.test(id)) return suMsg('아이디는 영문 소문자·숫자 4~20자로 입력해 주세요.');
-    if (pw.length < 8) return suMsg('비밀번호는 8자 이상으로 입력해 주세요.');
+    if (pw.length < 10) return suMsg('비밀번호는 10자 이상으로 입력해 주세요.');
     if (pw !== pw2) return suMsg('비밀번호가 서로 달라요. 다시 확인해 주세요.');
     const btn = $('#signup-btn');
     btn.disabled = true; applying = true; suMsg('신청서를 보내고 있어요…', true);
@@ -269,7 +269,7 @@ async function startAuth() {
       const code = e && e.code;
       try { await fb.A.signOut(fb.auth); } catch (e3) { /* 이미 로그아웃 */ }
       if (code === 'auth/email-already-in-use') suMsg('이미 쓰고 있는 아이디예요. 다른 아이디로 신청해 주세요.');
-      else if (code === 'auth/weak-password') suMsg('비밀번호가 너무 약해요. 8자 이상으로 더 길게 만들어 주세요.');
+      else if (code === 'auth/weak-password') suMsg('비밀번호가 너무 약해요. 10자 이상으로 더 길게 만들어 주세요.');
       else if (code === 'auth/too-many-requests') suMsg('시도가 너무 많았어요. 잠시 뒤에 다시 해 주세요.');
       else if (code === 'auth/network-request-failed') suMsg('네트워크가 불안정해요. 연결을 확인한 뒤 다시 신청해 주세요.');
       else if (created) suMsg('신청서를 저장하지 못했어요. 같은 아이디·비밀번호로 한 번 더 신청해 주세요.');
